@@ -1,0 +1,17 @@
+<Code>
+<Code>     → <Line> <Code>
+              | ε
+<Line>   →  <Declaration> END
+              | <Assignment> END
+              | <PrintStmt> END
+<Declaration> → INT VARIABLE <AssignTail>
+<Assignment>  → VARIABLE <AssignTail>
+<AssignTail>  → ASSIGN <Expression>
+              | ADD <Expression>
+              | ε
+<PrintStmt>   → PRINT LEFTP <Expression> RIGHTP
+<Expression>  → <Term> <AddTail>
+<AddTail>     → ADD <Term>
+              | ε
+<Term>        → NUMBER
+              | VARIABLE

@@ -1,0 +1,8 @@
+int y = 5;
+int x = 20;
+int z = 10;
+int a = x + y + z;
+a = a + 10;
+x = x + y;
+x = x + a;
+print (x);
