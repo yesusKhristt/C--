@@ -11,6 +11,9 @@ typedef enum
     VARIABLE,
     NUMBER,
     ADD,
+    SUB,
+    MUL,
+    DIV,
     ASSIGN,
     LEFTP,
     RIGHTP,
@@ -57,7 +60,7 @@ int getVarIndexNull(token t)
 {
     for (int i = 0; i < var.tokenCount; i++)
     {
-        // printf("FUCK TEST  Test currName: %-10s tName: %-10s\n", var.tokens[i].name, t.name);
+        // printf("KITE TEST  Test currName: %-10s tName: %-10s\n", var.tokens[i].name, t.name);
         if (strcmp(t.name, var.tokens[i].name) == 0)
         {
             return i;
@@ -79,17 +82,14 @@ char *getNextToken(char *line, int *pos)
     static char token[LEN];
     int i = 0;
 
-    // Skip whitespace
     while (line[*pos] == ' ' || line[*pos] == '\t')
         (*pos)++;
 
-    // End of line
     if (line[*pos] == '\0' || line[*pos] == '\n')
         return NULL;
 
     char c = line[*pos];
 
-    // Single-character tokens
     if (c == ';' || c == '(' || c == ')' ||
         c == '+' || c == '-' || c == '*' ||
         c == '/' || c == '=')
@@ -100,7 +100,6 @@ char *getNextToken(char *line, int *pos)
         return token;
     }
 
-    // Number
     if (isdigit(c))
     {
         while (isdigit(line[*pos]))
@@ -110,7 +109,6 @@ char *getNextToken(char *line, int *pos)
         return token;
     }
 
-    // Identifier / keyword
     if (isalpha(c))
     {
         while (isalnum(line[*pos]))
@@ -120,7 +118,6 @@ char *getNextToken(char *line, int *pos)
         return token;
     }
 
-    // Unknown character
     token[0] = c;
     token[1] = '\0';
     (*pos)++;
@@ -161,7 +158,7 @@ void tokenize(FILE *fp, code *c)
             else if (l.tokens[tokenCount - 1].type == INT && isalpha(term[0]))
             {
                 int ifVar = getVarIndexNull(t);
-                if (ifVar != -999)//defined
+                if (ifVar != -999) // defined
                 {
                     error(5, lineCount + 1);
                 }
@@ -169,24 +166,29 @@ void tokenize(FILE *fp, code *c)
                 t.type = VARIABLE;
                 t.value = -999;
                 int index = getVarIndex(t);
-                printf("Init Name: %-10s  Index: %d\n", t.name, index);
+                //printf("Init Name: %-10s  Index: %d\n", t.name, index);
             }
             else if (isalpha(term[0]))
             {
-                printf("Ref Name: %-10s\n", t.name);
+                //printf("Ref Name: %-10s\n", t.name);
                 t.type = VARIABLE;
                 t.value = -999;
                 int ifVar = getVarIndexNull(t);
-                if (ifVar == -999)//not defined
+                if (ifVar == -999) // not defined
                 {
                     t.type = OTHER;
                     error(2, lineCount + 1);
                 }
-                
             }
 
             else if (strcmp(term, "+") == 0)
                 t.type = ADD;
+            else if (strcmp(term, "-") == 0)
+                t.type = SUB;
+            else if (strcmp(term, "*") == 0)
+                t.type = MUL;
+            else if (strcmp(term, "/") == 0)
+                t.type = DIV;
 
             else if (strcmp(term, "=") == 0)
                 t.type = ASSIGN;
@@ -229,7 +231,7 @@ void end(line *l, int i, int line)
 { // i = 3
     if (l->tokens[i + 1].type != END)
     {
-        printf("GO FUCK A TREE");
+        //printf("GO FLY A TREE");
         error(1, line);
     }
 }
@@ -242,13 +244,13 @@ int assign(line *l, int i, int line)
         {
             return number(l, i + 1, line);
         }
-        if (l->tokens[i + 2].type == VARIABLE)
+        else if (l->tokens[i + 2].type == VARIABLE)
         {
             return variable(l, i + 1, line);
         }
-        if (l->tokens[i + 2].type == LEFTP)
+        else if (l->tokens[i + 2].type == LEFTP)
         {
-            printf("%d", leftP(l, 0, line));
+            return leftP(l, 0, line);
         }
         else
         {
@@ -261,8 +263,15 @@ int rightP(line *l, int i, int line)
 { // i = 0
     if (l->tokens[i + 1].type == RIGHTP)
     {
-        end(l, i + 1, line);
-        return 1;
+        if (l->tokens[i + 2].type == END)
+        {
+            end(l, i + 1, line);
+            return 1;
+        }
+        else
+        {
+            error(1, line);
+        }
     }
 }
 
@@ -278,9 +287,65 @@ int add(line *l, int i, int prevVal, int line)
         {
             return prevVal + number(l, i + 1, line);
         }
-        else if (l->tokens[i + 2].type == LEFTP)
+        else
         {
-            printf("%d", leftP(l, 0, line));
+            error(1, line);
+        }
+    }
+    return 0;
+}
+
+int sub(line *l, int i, int prevVal, int line)
+{
+    if (l->tokens[i + 1].type == SUB)
+    {
+        if (l->tokens[i + 2].type == VARIABLE)
+        {
+            return prevVal - variable(l, i + 1, line);
+        }
+        else if (l->tokens[i + 2].type == NUMBER)
+        {
+            return prevVal - number(l, i + 1, line);
+        }
+        else
+        {
+            error(1, line);
+        }
+    }
+    return 0;
+}
+
+int mul(line *l, int i, int prevVal, int line)
+{
+    if (l->tokens[i + 1].type == MUL)
+    {
+        if (l->tokens[i + 2].type == VARIABLE)
+        {
+            return prevVal * variable(l, i + 1, line);
+        }
+        else if (l->tokens[i + 2].type == NUMBER)
+        {
+            return prevVal * number(l, i + 1, line);
+        }
+        else
+        {
+            error(1, line);
+        }
+    }
+    return 0;
+}
+
+int divv(line *l, int i, int prevVal, int line)
+{
+    if (l->tokens[i + 1].type == DIV)
+    {
+        if (l->tokens[i + 2].type == VARIABLE)
+        {
+            return prevVal / variable(l, i + 1, line);
+        }
+        else if (l->tokens[i + 2].type == NUMBER)
+        {
+            return prevVal / number(l, i + 1, line);
         }
         else
         {
@@ -304,6 +369,18 @@ int variable(line *l, int i, int line)
         else if (l->tokens[i + 2].type == ADD)
         {
             return add(l, i + 1, var.tokens[index].value, line);
+        }
+        else if (l->tokens[i + 2].type == SUB)
+        {
+            return sub(l, i + 1, var.tokens[index].value, line);
+        }
+        else if (l->tokens[i + 2].type == MUL)
+        {
+            return mul(l, i + 1, var.tokens[index].value, line);
+        }
+        else if (l->tokens[i + 2].type == DIV)
+        {
+            return divv(l, i + 1, var.tokens[index].value, line);
         }
 
         else if (l->tokens[i + 2].type == END)
@@ -331,9 +408,25 @@ int number(line *l, int i, int line)
         {
             return l->tokens[i + 1].value;
         }
-        if (l->tokens[i + 2].type == ADD)
+        else if (l->tokens[i + 2].type == ADD)
         {
             return add(l, i + 1, l->tokens[i + 1].value, line);
+        }
+        else if (l->tokens[i + 2].type == SUB)
+        {
+            return sub(l, i + 1, l->tokens[i + 1].value, line);
+        }
+        else if (l->tokens[i + 2].type == MUL)
+        {
+            return mul(l, i + 1, l->tokens[i + 1].value, line);
+        }
+        else if (l->tokens[i + 2].type == DIV)
+        {
+            return divv(l, i + 1, l->tokens[i + 1].value, line);
+        }
+        else if (rightP(l, i + 1, line))
+        {
+            return l->tokens[i+1].value;
         }
         else
         {
@@ -347,8 +440,18 @@ int leftP(line *l, int i, int line)
 { // i = 0
     if (l->tokens[i + 1].type == LEFTP)
     {
-        
-        return variable(l, i + 1, line);
+        if (l->tokens[i + 2].type == VARIABLE)
+        {
+            return variable(l, i + 1, line);
+        }
+        else if (l->tokens[i + 2].type == NUMBER)
+        {
+            return number(l, i + 1, line);
+        }
+        else
+        {
+            error(1, line);
+        }
     }
 }
 
@@ -398,7 +501,7 @@ void processor(code *c)
         else if (c->lines[i].tokens[0].type == VARIABLE)
         {
             variable(&c->lines[i], -1, i + 1);
-            printf("cum\n");
+            //printf("cumston\n");
         }
         else
             error(1, i + 1);
@@ -463,7 +566,7 @@ int main(int argc, char *argv[])
     // }
 
     processor(&c);
-    // printCode(&c);
+    //printCode(&c);
     // printVar(&var);
     return 0;
 }
